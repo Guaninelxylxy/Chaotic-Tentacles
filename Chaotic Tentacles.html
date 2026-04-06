@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>单色抽象生成艺术</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+
+        /* Apple 风格毛玻璃控制面板 */
+        #ui-panel {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            width: 260px;
+            background: rgba(20, 20, 20, 0.4);
+            backdrop-filter: blur(25px) saturate(180%);
+            -webkit-backdrop-filter: blur(25px) saturate(180%);
+            border: 0.5px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            color: white;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            transition: all 0.5s cubic-bezier(0.2, 1, 0.2, 1);
+            z-index: 100;
+            user-select: none;
+        }
+
+        #ui-panel.collapsed {
+            width: 48px;
+            height: 48px;
+            border-radius: 24px;
+            background: rgba(40, 40, 40, 0.6);
+        }
+
+        .ui-header {
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .ui-header h3 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            opacity: 0.95;
+        }
+
+        .ui-content {
+            padding: 0 18px 24px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        #ui-panel.collapsed .ui-content, 
+        #ui-panel.collapsed .ui-header h3 {
+            opacity: 0;
+            pointer-events: none;
+            display: none;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            opacity: 0.5;
+            font-weight: 700;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 1.5px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #fff;
+            margin-top: -7.5px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+            cursor: pointer;
+            border: none;
+        }
+
+        .select-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 0.5px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            padding: 10px 32px 10px 12px;
+            border-radius: 12px;
+            outline: none;
+            font-size: 13px;
+            font-weight: 400;
+            cursor: pointer;
+            width: 100%;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            transition: background 0.2s ease, border 0.2s ease;
+        }
+
+        select:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        select:focus {
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .select-wrapper::after {
+            content: "";
+            position: absolute;
+            right: 14px;
+            width: 8px;
+            height: 8px;
+            border-right: 1.5px solid rgba(255, 255, 255, 0.5);
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.5);
+            transform: rotate(45deg) translateY(-2px);
+            pointer-events: none;
+        }
+
+        option {
+            background-color: #1a1a1a;
+            color: white;
+            padding: 10px;
+        }
+
+        button.screenshot-btn {
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            color: #000;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 5px;
+        }
+
+        button.screenshot-btn:active {
+            transform: scale(0.96);
+            background: rgba(255, 255, 255, 1);
+        }
+
+        button.screenshot-btn:hover {
+            box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2);
+        }
+
+        .toggle-icon {
+            font-size: 20px;
+            font-weight: 300;
+            transition: transform 0.4s ease;
+            line-height: 1;
+        }
+
+        #ui-panel.collapsed .toggle-icon {
+            transform: rotate(45deg);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-panel" class="collapsed">
+        <div class="ui-header" onclick="toggleUI()">
+            <h3>艺术控制台</h3>
+            <span class="toggle-icon">+</span>
+        </div>
+        <div class="ui-content">
+            <div class="control-group">
+                <label>流体速度</label>
+                <input type="range" id="speedRange" min="0.05" max="1.5" step="0.05" value="0.3">
+            </div>
+            <div class="control-group">
+                <label>镜头缩放</label>
+                <!-- 默认值调至 4.0 (最大) -->
+                <input type="range" id="zoomRange" min="0.5" max="4.0" step="0.1" value="4.0">
+            </div>
+            <div class="control-group">
+                <label>画面亮度</label>
+                <!-- 默认值调至 2.0 (最大) -->
+                <input type="range" id="brightRange" min="0.5" max="2.0" step="0.05" value="2.0">
+            </div>
+            <div class="control-group">
+                <label>氛围主题</label>
+                <div class="select-wrapper">
+                    <select id="presetSelect">
+                        <option value="0">极简冰川 (青白)</option>
+                        <option value="1">静谧午夜 (深蓝)</option>
+                        <option value="2">深海秘境 (幽绿)</option>
+                        <option value="3">大地余晖 (暗金)</option>
+                        <option value="4">象牙白 (纯净)</option>
+                        <option value="5">石墨墨 (玄黑)</option>
+                        <option value="6">薄荷冷萃 (冷绿)</option>
+                        <option value="7">赛博边缘 (蓝紫)</option>
+                        <option value="8">焦糖玛奇朵 (暖棕)</option>
+                        <option value="9">波斯绿 (复古)</option>
+                    </select>
+                </div>
+            </div>
+            <button class="screenshot-btn" onclick="saveArt()">导出高清截图</button>
+        </div>
+    </div>
+
+<script>
+let theShader;
+let currentSpeed = 0.3;
+// 同步变量初始值为最大值
+let currentZoom = 4.0;
+let currentBrightness = 2.0;
+let currentPreset = 0;
+
+const colorPresets = [
+    { a: [0.6, 0.7, 0.8], b: [0.1, 0.15, 0.2], c: [0.5, 0.5, 0.5], d: [0.0, 0.1, 0.2] },
+    { a: [0.1, 0.15, 0.3], b: [0.05, 0.05, 0.1], c: [1.0, 1.0, 1.0], d: [0.0, 0.0, 0.5] },
+    { a: [0.1, 0.3, 0.2], b: [0.05, 0.1, 0.05], c: [0.8, 0.8, 0.8], d: [0.3, 0.4, 0.0] },
+    { a: [0.3, 0.2, 0.1], b: [0.15, 0.1, 0.05], c: [1.0, 1.0, 1.0], d: [0.0, 0.1, 0.3] },
+    { a: [0.9, 0.9, 0.9], b: [0.05, 0.05, 0.05], c: [0.5, 0.5, 0.5], d: [0.0, 0.0, 0.0] },
+    { a: [0.05, 0.05, 0.05], b: [0.1, 0.1, 0.1], c: [1.0, 1.0, 1.0], d: [0.0, 0.0, 0.0] },
+    { a: [0.5, 0.9, 0.7], b: [0.05, 0.1, 0.05], c: [0.3, 0.3, 0.3], d: [0.1, 0.5, 0.2] },
+    { a: [0.1, 0.05, 0.4], b: [0.2, 0.1, 0.3], c: [1.0, 1.0, 1.0], d: [0.5, 0.2, 0.8] },
+    { a: [0.6, 0.4, 0.2], b: [0.1, 0.05, 0.05], c: [0.5, 0.5, 0.5], d: [0.2, 0.1, 0.0] },
+    { a: [0.0, 0.4, 0.4], b: [0.1, 0.1, 0.2], c: [0.8, 0.8, 0.8], d: [0.0, 0.5, 0.5] }
+];
+
+const vert = `
+    attribute vec3 aPosition;
+    void main() {
+        gl_Position = vec4(aPosition, 1.0);
+    }
+`;
+
+const frag = `
+    #ifdef GL_ES
+    precision mediump float;
+    #endif
+
+    uniform vec2 u_resolution;
+    uniform float u_time;
+    uniform float u_zoom;
+    uniform float u_brightness;
+    uniform vec3 u_palA;
+    uniform vec3 u_palB;
+    uniform vec3 u_palC;
+    uniform vec3 u_palD;
+
+    #define pi 3.14159
+    #define MAX_STEPS 6
+    #define MAX_DIST 20.0
+    #define SURF_DIST 0.0001
+
+    float thc(float a, float b) {
+        float t = tan(a);
+        if(abs(t) < 0.001) return 0.0;
+        return tan(cos(a) * sin(b)) / t;
+    }
+
+    float h21 (vec2 a) {
+        return fract(sin(dot(a.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+    }
+
+    float mlength(vec3 p) {
+        return max(max(abs(p.y), abs(p.x)), abs(p.z));
+    }
+
+    vec3 pal( in float t, in vec3 a, in vec3 b, in vec3 c, in vec3 d ) {
+        return a + b*sin( 6.28318 * (c*t+d) );
+    }
+
+    float GetDist(vec3 p) {
+        float sc2 = 0.25;
+        float a = atan(p.z, p.x);
+        float th = atan(p.y, p.x);
+        float r = length(p);
+        
+        float tim = 2. * a + r * 2. - u_time;
+        tim += 0.05 * h21(p.xy);
+        
+        p = 1.1 * r * vec3(
+            cos(a + tim) * cos(th + tim), 
+            cos(a - tim) * cos(th + tim), 
+            cos(th + tim) + cos(th + tim)
+        );
+        
+        vec3 fp = fract(sc2 * p) - 0.1;
+        float d0 = length(p) - 10. * mlength(fp) - 0.5;
+        return 0.15 * d0;
+    }
+
+    float RayMarch(vec3 ro, vec3 rd) {
+        float dO=0.1;
+        for(int i=0; i<MAX_STEPS; i++) {
+            vec3 p = ro + rd*dO;
+            float dS = GetDist(p);
+            dO -= dS;
+            if(dO>MAX_DIST || abs(dS)<SURF_DIST) break;
+        }
+        return dO;
+    }
+
+    vec3 GetNormal(vec3 p) {
+        float d = GetDist(p);
+        vec2 e = vec2(.1, 0);
+        vec3 n = d/2. - vec3(
+            GetDist(p-e.xyy),
+            GetDist(p-e.yxy),
+            GetDist(p-e.yyx));
+        return normalize(n);
+    }
+
+    vec3 GetRayDir(vec2 uv, vec3 p, vec3 l, float z) {
+        vec3 f = normalize(l-p),
+            r = normalize(cross(vec3(0,1,1), f)),
+            u = cross(f,r),
+            c = f*z,
+            i = c + uv.x*r + uv.y*u,
+            d = normalize(i);
+        return d;
+    }
+
+    void main() {
+        vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / min(u_resolution.y, u_resolution.x);
+        float time = 0.5 * u_time;
+
+        float height = u_zoom - sin(time*0.5) * cos(time*0.5);
+        float dist = u_zoom;
+        vec3 ro = vec3(dist * cos(time), height, dist * sin(time));
+        
+        vec3 rd = GetRayDir(uv, ro, vec3(0, height, 0), 1.0);
+        vec3 col = vec3(0.01); 
+        
+        float d = RayMarch(ro, rd);   
+        
+        if(d < MAX_DIST) {
+            vec3 p = ro + rd * d;
+            vec3 n = GetNormal(p);
+            
+            float dif = dot(n, normalize(vec3(1,2,3))) * 0.5 + 0.5;
+            
+            vec3 baseCol = pal(1.2 * length(p) - u_time * 0.1, u_palA, u_palB, u_palC, u_palD);
+            
+            float spark = pow(max(0.0, dot(n, rd)), 10.0); 
+            baseCol += spark * 0.1; 
+            
+            col = baseCol * dif;
+            col *= (abs(n.x) * 0.8 + 0.2);
+            col -= thc(1.0, 2.0 * length(p) - u_time * 0.5) * 0.05;
+        } 
+        
+        col = smoothstep(-0.05, 1.05, col);
+        col *= u_brightness; 
+        col = pow(col, vec3(0.7)); 
+        gl_FragColor = vec4(col, 1.0);
+    }
+`;
+
+function setup() {
+    createCanvas(windowWidth, windowHeight, WEBGL);
+    theShader = createShader(vert, frag);
+    noStroke();
+
+    // UI 绑定与监听
+    document.getElementById('speedRange').addEventListener('input', (e) => {
+        currentSpeed = parseFloat(e.target.value);
+    });
+
+    document.getElementById('zoomRange').addEventListener('input', (e) => {
+        currentZoom = parseFloat(e.target.value);
+    });
+
+    document.getElementById('brightRange').addEventListener('input', (e) => {
+        currentBrightness = parseFloat(e.target.value);
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', (e) => {
+        currentPreset = parseInt(e.target.value);
+    });
+}
+
+function draw() {
+    background(5);
+    shader(theShader);
+    
+    theShader.setUniform("u_resolution", [width, height]);
+    theShader.setUniform("u_time", (millis() / 1000.0) * currentSpeed);
+    theShader.setUniform("u_zoom", currentZoom);
+    theShader.setUniform("u_brightness", currentBrightness);
+    
+    const p = colorPresets[currentPreset];
+    theShader.setUniform("u_palA", p.a);
+    theShader.setUniform("u_palB", p.b);
+    theShader.setUniform("u_palC", p.c);
+    theShader.setUniform("u_palD", p.d);
+    
+    quad(-1, -1, 1, -1, 1, 1, -1, 1);
+}
+
+function windowResized() {
+    resizeCanvas(windowWidth, windowHeight);
+}
+
+function toggleUI() {
+    const panel = document.getElementById('ui-panel');
+    panel.classList.toggle('collapsed');
+}
+
+function saveArt() {
+    saveCanvas('Single_Tone_Art_Max_' + Date.now(), 'png');
+}
+</script>
+</body>
+</html>
